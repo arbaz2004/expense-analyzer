@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Expense Dashboard</title>
+  <link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body>
+
+<div class="layout">
+
+  <!-- ===== SIDEBAR ===== -->
+  <aside class="sidebar">
+    <h2 class="logo">Expense</h2>
+    <nav>
+      <a id="navDashboard" class="active" onclick="showDashboard()">Dashboard</a>
+      <a id="navSummary" onclick="showSummary()">Monthly Summary</a>
+      <a onclick="logout()">Logout</a>
+    </nav>
+  </aside>
+
+  <!-- ===== MAIN CONTENT ===== -->
+  <main class="content">
+
+    <!-- ================= DASHBOARD ================= -->
+    <div id="dashboardView">
+
+      <div class="cards">
+        <div class="card">
+          <p>Budget</p>
+          <h3 id="budgetAmount">₹0</h3>
+        </div>
+        <div class="card">
+          <p>Total Spent</p>
+          <h3 id="totalSpent">₹0</h3>
+        </div>
+        <div class="card">
+          <p>Remaining</p>
+          <h3 id="remainingBalance">₹0</h3>
+        </div>
+      </div>
+
+      <div class="section">
+        <h3>Set Monthly Budget</h3>
+        <div class="row">
+          <input id="budgetInput" type="number" placeholder="Enter budget">
+          <button class="primary" onclick="saveBudget()">Save Budget</button>
+        </div>
+      </div>
+      
+      <div class="section" id="backToCurrentWrapper" style="display:none">
+  <button class="secondary" onclick="backToCurrentMonth()">
+    🔙 Back to current month
+  </button>
+</div>
+
+      <div class="section">
+        <h3>Add Expense</h3>
+        <div class="row">
+          <input id="amount" type="number" placeholder="Amount">
+
+          <select id="category">
+            <option value="">Select Category</option>
+            <option>Food</option>
+            <option>Grocery</option>
+            <option>Transport</option>
+            <option>Shopping</option>
+            <option>Bills</option>
+            <option>Entertainment</option>
+            <option>Other</option>
+          </select>
+
+          <input id="note" placeholder="Note">
+          <input id="date" type="date">
+          <button class="primary" onclick="addExpense()">Add</button>
+        </div>
+      </div>
+
+      <div class="section">
+        <table>
+          <thead>
+            <tr>
+              <th>Date</th>
+              <th>Category</th>
+              <th>Note</th>
+              <th>Amount</th>
+              <th>Action</th>
+            </tr>
+          </thead>
+          <tbody id="expenseTable"></tbody>
+        </table>
+      </div>
+
+    </div>
+
+    <!-- ================= MONTHLY SUMMARY ================= -->
+    <div id="summaryView" style="display:none">
+
+      <h2>Monthly Expense Summary</h2>
+
+      <div class="section">
+        <table>
+          <thead>
+  <tr>
+    <th>Month</th>
+    <th>Total Spent (₹)</th>
+    <th>Action</th>
+  </tr>
+</thead>
+<tbody id="monthlySummaryTable"></tbody>
+
+        </table>
+      </div>
+
+    </div>
+
+  </main>
+</div>
+
+<script src="/static/js/app.js"></script>
+</body>
+</html>
