@@ -1,10 +1,11 @@
 from flask import Flask, request, jsonify, render_template, session, redirect, url_for
-
+from flask_cors import CORS
 import sqlite3
 
 app = Flask(__name__)
 app.secret_key = "super-secret-key"
-
+app = Flask(__name__)
+CORS(app)
 
 # ---------- DATABASE ----------
 def get_db():

@@ -1,6 +1,7 @@
 /*************************
  🔐 AUTH
 *************************/
+const API_URL = "expenses-analyzer.vercel.app";
 
 function login() {
   const email = document.getElementById("email").value.trim();
@@ -27,29 +28,25 @@ function login() {
 }
 
 function signup() {
-  const email = document.getElementById("email").value.trim();
-  const password = document.getElementById("password").value.trim();
 
-  if (!email || !password) {
-    alert("Please enter email and password");
-    return;
-  }
+  const email = document.getElementById("signupEmail").value;
+  const password = document.getElementById("signupPassword").value;
 
-  fetch("/api/signup", {
+  fetch(`${API_URL}/api/signup`, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: {
+      "Content-Type": "application/json"
+    },
     body: JSON.stringify({ email, password })
   })
   .then(res => res.json())
-  .then(data => {
-    if (data.success) {
-      alert("Signup successful. Please login.");
-      location.href = "/";
-    } else {
-      alert(data.message);
-    }
+  .then(() => {
+    alert("Signup success");
+    window.location.href = "/";
   });
+
 }
+
 
 
 function logout() {
@@ -116,30 +113,31 @@ function saveBudget() {
  ➕ ADD EXPENSE
 *************************/
 function addExpense() {
+
   const amount = document.getElementById("amount").value;
   const category = document.getElementById("category").value;
   const note = document.getElementById("note").value;
   const date = document.getElementById("date").value;
 
-  if (!amount || !category || !date) {
-    alert("Please fill Amount, Category and Date");
-    return;
-  }
-
-  fetch("/api/expenses", {
+  fetch(`${API_URL}/api/expenses`, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: {
+      "Content-Type": "application/json"
+    },
     body: JSON.stringify({
       amount,
       category,
       note,
       date
     })
-  }).then(() => loadAll());
+  })
+  .then(() => {
+    alert("Expense added");
+    loadExpenses();
+  });
 
-  document.getElementById("amount").value = "";
-  document.getElementById("note").value = "";
 }
+
 
 /*************************
  ❌ DELETE EXPENSE
