@@ -1,7 +1,8 @@
+const API_URL = "";
+
 /*************************
- 🔐 AUTH
+ AUTH
 *************************/
-const API_URL = "expenses-analyzer.vercel.app";
 
 function login() {
   const email = document.getElementById("email").value.trim();
@@ -14,8 +15,8 @@ function login() {
 
   fetch("/api/login", {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ email, password })
+    headers: {"Content-Type": "application/json"},
+    body: JSON.stringify({email, password})
   })
   .then(res => res.json())
   .then(data => {
@@ -28,309 +29,543 @@ function login() {
 }
 
 function signup() {
+  const email = document.getElementById("email").value.trim();
+  const password = document.getElementById("password").value.trim();
 
-  const email = document.getElementById("signupEmail").value;
-  const password = document.getElementById("signupPassword").value;
+  if (!email || !password) {
+    alert("Enter email and password");
+    return;
+  }
 
-  fetch(`${API_URL}/api/signup`, {
+  fetch("/api/signup", {
     method: "POST",
-    headers: {
-      "Content-Type": "application/json"
-    },
-    body: JSON.stringify({ email, password })
+    headers: {"Content-Type": "application/json"},
+    body: JSON.stringify({email, password})
   })
   .then(res => res.json())
-  .then(() => {
-    alert("Signup success");
-    window.location.href = "/";
+  .then(data => {
+    if(data.success){
+      alert("Signup success");
+      location.href = "/";
+    }else{
+      alert(data.message);
+    }
   });
-
 }
-
-
 
 function logout() {
-  fetch("/api/logout", { method: "POST" })
-    .then(() => (location.href = "/"));
+  fetch("/api/logout", {method: "POST"})
+  .then(() => location.href = "/");
 }
 
 /*************************
- 📅 DATE HELPERS
+ GLOBAL STATE
 *************************/
-function getCurrentMonth() {
-  return new Date().toISOString().slice(0, 7); // YYYY-MM
-}
 
-let activeMonth = getCurrentMonth();
-
-/*************************
- 📦 STATE
-*************************/
 let allExpenses = [];
 let budget = 0;
+let activeMonth = new Date().toISOString().slice(0,7);
 
 /*************************
- 🔁 MONTH CHANGE CHECK
+ LOAD DATA
 *************************/
-function checkMonthChange() {
-  const savedMonth = localStorage.getItem("activeMonth");
 
-  if (!savedMonth) {
-    localStorage.setItem("activeMonth", activeMonth);
-    localStorage.setItem("budget", "0");
-    budget = 0;
-    return;
-  }
+function loadAll(){
 
-  if (savedMonth !== activeMonth) {
-    // Month changed → reset budget ONLY
-    localStorage.setItem("activeMonth", activeMonth);
-    localStorage.setItem("budget", "0");
-    budget = 0;
-  }
+  fetch("/api/expenses")
+  .then(r=>r.json())
+  .then(data=>{
+    allExpenses=data;
+    renderDashboard();
+    renderMonthlySummary();
+  });
+
+  fetch(`/api/budget/${activeMonth}`)
+  .then(r=>r.json())
+  .then(data=>{
+    budget=data.budget || 0;
+    renderDashboard();
+  });
 }
 
-/*************************
- 💰 BUDGET
-*************************/
-function saveBudget() {
-  const input = document.getElementById("budgetInput");
-  const val = Number(input.value);
-
-  if (val <= 0) {
-    alert("Enter a valid budget");
-    return;
-  }
-
-  budget = val;
-  localStorage.setItem("budget", budget);
-  input.value = "";
-
-  renderDashboard();
-}
 
 /*************************
- ➕ ADD EXPENSE
+ EXPENSES
 *************************/
-function addExpense() {
+
+function saveExpense(){
 
   const amount = document.getElementById("amount").value;
   const category = document.getElementById("category").value;
   const note = document.getElementById("note").value;
   const date = document.getElementById("date").value;
 
-  fetch(`${API_URL}/api/expenses`, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json"
-    },
-    body: JSON.stringify({
-      amount,
-      category,
-      note,
-      date
+  if(!amount || !category || !date){
+    alert("Fill required fields");
+    return;
+  }
+
+  if(editingId){
+
+    fetch(`/api/expenses/${editingId}`,{
+
+      method:"PUT",
+
+      headers:{
+        "Content-Type":"application/json"
+      },
+
+      body:JSON.stringify({
+        amount,
+        category,
+        note,
+        date
+      })
+
     })
-  })
-  .then(() => {
-    alert("Expense added");
-    loadExpenses();
-  });
-
-}
-
-
-/*************************
- ❌ DELETE EXPENSE
-*************************/
-function deleteExpense(id) {
-  if (!confirm("Delete this expense?")) return;
-
-  fetch(`/api/expenses/${id}`, { method: "DELETE" })
-    .then(() => loadAll());
-}
-
-/*************************
- 📊 LOAD ALL DATA
-*************************/
-function loadAll() {
-  fetch("/api/expenses")
-    .then(r => r.json())
-    .then(data => {
-      allExpenses = data;
-      renderDashboard();
-      renderMonthlySummary();
+    .then(()=>{
+      editingId = null;
+      document.getElementById("addExpenseBtn").innerText="Add";
+      clearForm();
+      loadAll();
     });
 
-  budget = Number(localStorage.getItem("budget")) || 0;
+  }
+  else{
+
+    fetch("/api/expenses",{
+
+      method:"POST",
+
+      headers:{
+        "Content-Type":"application/json"
+      },
+
+      body:JSON.stringify({
+        amount,
+        category,
+        note,
+        date
+      })
+
+    })
+    .then(()=>{
+      clearForm();
+      loadAll();
+    });
+
+  }
+}
+function clearForm(){
+
+  document.getElementById("amount").value="";
+  document.getElementById("category").value="";
+  document.getElementById("note").value="";
+  document.getElementById("date").value="";
+
+}
+
+
+function deleteExpense(id){
+  fetch(`/api/expenses/${id}`,{
+    method:"DELETE"
+  })
+  .then(()=> loadAll());
 }
 
 /*************************
- 🖥️ DASHBOARD RENDER
+ BUDGET
 *************************/
-function renderDashboard() {
-  const table = document.getElementById("expenseTable");
-  if (!table) return;
 
-  table.innerHTML = "";
+function saveBudget(){
+
+  const amount = document.getElementById("budgetInput").value;
+
+  if(!amount){
+    alert("Enter budget");
+    return;
+  }
+
+  fetch(`/api/budget/${activeMonth}`,{
+    method:"POST",
+    headers:{
+      "Content-Type":"application/json"
+    },
+    body:JSON.stringify({amount})
+  })
+  .then(()=> loadAll());
+}
+function deleteBudget(){
+
+  if(!confirm("Delete budget for this month?")) return;
+
+  fetch(`/api/budget/${activeMonth}`,{
+    method:"DELETE"
+  })
+  .then(()=>{
+    budget = 0;
+    loadAll();
+  });
+}
+
+
+/*************************
+ DASHBOARD
+*************************/
+
+function renderDashboard(){
+
+  const table = document.getElementById("expenseTable");
+  if(!table) return;
+
+  table.innerHTML="";
 
   const monthExpenses = allExpenses.filter(e =>
     e.date.startsWith(activeMonth)
   );
 
-  let total = 0;
+  let total=0;
 
-  monthExpenses.forEach(e => {
-    total += Number(e.amount);
+  monthExpenses.forEach(e=>{
 
-    table.innerHTML += `
+    total+=Number(e.amount);
+
+    table.innerHTML+=`
+    <tr>
+      <td>${e.date}</td>
+      <td>${e.category}</td>
+      <td>${e.note||""}</td>
+      <td>₹${e.amount}</td>
+      <td>
+
+  <button class="secondary"
+    onclick="editExpense(${e.id}, '${e.date}', '${e.category}', '${e.note}', ${e.amount})">
+    ✏ Edit
+  </button>
+
+  <button class="danger"
+    onclick="deleteExpense(${e.id})">
+    🗑 Delete
+  </button>
+
+</td>
+
+    </tr>`;
+  });
+
+  const remaining = budget-total;
+  // Progress bar logic
+const progressBar = document.getElementById("budgetProgressBar");
+const progressText = document.getElementById("budgetProgressText");
+
+if (budget > 0) {
+
+  const percent = Math.min((total / budget) * 100, 100);
+
+  progressBar.style.width = percent + "%";
+
+  progressText.innerText = percent.toFixed(1) + "% used";
+
+  progressBar.classList.remove("green","orange","red");
+
+  if(percent < 50)
+    progressBar.classList.add("green");
+  else if(percent < 80)
+    progressBar.classList.add("orange");
+  else
+    progressBar.classList.add("red");
+
+}
+else {
+
+  progressBar.style.width = "0%";
+  progressText.innerText = "No budget set";
+
+}
+// Show new month alert if budget is 0
+const alertBox = document.getElementById("newMonthAlert");
+
+if(alertBox){
+
+  if(budget === 0){
+    alertBox.style.display = "block";
+  }
+  else{
+    alertBox.style.display = "none";
+  }
+
+}
+
+
+  document.getElementById("budgetAmount").innerText=`₹${budget}`;
+  document.getElementById("totalSpent").innerText=`₹${total}`;
+  document.getElementById("remainingBalance").innerText=`₹${remaining}`;
+
+  
+}
+
+/*************************
+ MONTHLY SUMMARY
+*************************/
+
+function renderMonthlySummary(){
+
+  const table = document.getElementById("monthlySummaryTable");
+
+  if(!table){
+    console.log("monthlySummaryTable not found");
+    return;
+  }
+
+  table.innerHTML="";
+
+  let summary={};
+
+  allExpenses.forEach(e=>{
+
+    if(!e.date) return;
+
+    const month=e.date.slice(0,7);
+
+    summary[month]=(summary[month]||0)+Number(e.amount);
+  });
+
+  Object.keys(summary).sort().reverse().forEach(month=>{
+
+    table.innerHTML+=`
       <tr>
-        <td>${e.date}</td>
-        <td>${e.category}</td>
-        <td>${e.note || ""}</td>
-        <td>₹${e.amount}</td>
         <td>
-          <button class="danger" onclick="deleteExpense(${e.id})">
-            Delete
+          <span class="month-link" onclick="viewMonthDetails('${month}')">
+            ${month}
+          </span>
+        </td>
+        <td>₹${summary[month]}</td>
+        <td>
+          <button class="danger" onclick="deleteMonth('${month}')">
+            🗑 Delete
           </button>
         </td>
       </tr>
     `;
   });
+}
 
-  const remaining = budget - total;
 
-  document.getElementById("budgetAmount").innerText = `₹${budget}`;
-  document.getElementById("totalSpent").innerText = `₹${total}`;
-
-  const remainingEl = document.getElementById("remainingBalance");
-  remainingEl.innerText = `₹${remaining}`;
-
-  // 🚨 AUTO WARNING (< 20%)
-  if (budget > 0 && remaining <= budget * 0.2) {
-    remainingEl.style.color = "red";
-  } else {
-    remainingEl.style.color = "green";
-  }
+function deleteMonth(month){
+  fetch(`/api/delete-month/${month}`,{
+    method:"DELETE"
+  })
+  .then(()=> loadAll());
 }
 
 /*************************
- 📊 MONTHLY SUMMARY
+ MONTH SWITCHING
 *************************/
-function renderMonthlySummary() {
-  const table = document.getElementById("monthlySummaryTable");
-  if (!table) return;
 
-  const summary = {};
+function viewMonthDetails(month){
 
-  allExpenses.forEach(e => {
-    const month = e.date.slice(0, 7);
-    summary[month] = (summary[month] || 0) + Number(e.amount);
-  });
+  activeMonth = month;
 
-  table.innerHTML = "";
-
-  Object.keys(summary)
-    .sort()
-    .forEach(month => {
-      table.innerHTML += `
-        <tr>
-          <td>
-  <span class="month-link" onclick="viewMonthDetails('${month}')">
-    ${month}
-  </span>
-</td>
-
-          <td>₹${summary[month]}</td>
-          <td>
-            <button class="danger" onclick="deleteMonth('${month}')">
-              Delete
-            </button>
-          </td>
-        </tr>
-      `;
-    });
-}
-
-/*************************
- 🗑️ DELETE MONTH
-*************************/
-function deleteMonth(month) {
-  if (!confirm(`Delete ALL expenses for ${month}?`)) return;
-
-  fetch(`/api/delete-month/${month}`, {
-    method: "DELETE"
-  }).then(() => loadAll());
-}
-
-/*************************
- 🔀 NAVIGATION
-*************************/
-function showDashboard() {
-  document.getElementById("dashboardView").style.display = "block";
-  document.getElementById("summaryView").style.display = "none";
-  document.getElementById("navDashboard").classList.add("active");
-  document.getElementById("navSummary").classList.remove("active");
-}
-
-function showSummary() {
-  document.getElementById("dashboardView").style.display = "none";
-  document.getElementById("summaryView").style.display = "block";
-  document.getElementById("navDashboard").classList.remove("active");
-  document.getElementById("navSummary").classList.add("active");
-}
-function viewMonthDetails(month) {
-  // Switch to dashboard view
-  document.getElementById("backToCurrentWrapper").style.display = "block";
+  document.getElementById("backToCurrentWrapper").style.display="block";
 
   showDashboard();
 
-  // Filter expenses by selected month
-  const table = document.getElementById("expenseTable");
-  table.innerHTML = "";
+  loadAll();
+}
+
+function backToCurrentMonth(){
+
+  activeMonth = new Date().toISOString().slice(0,7);
+
+  document.getElementById("backToCurrentWrapper").style.display="none";
+
+  loadAll();
+}
+
+/*************************
+ NAVIGATION
+*************************/
+
+function showDashboard(){
+  document.getElementById("dashboardView").style.display="block";
+  document.getElementById("summaryView").style.display="none";
+}
+
+function showSummary(){
+
+  document.getElementById("dashboardView").style.display="none";
+
+  document.getElementById("summaryView").style.display="block";
+
+  renderMonthlySummary(); // IMPORTANT
+}
+
+function exportPDF(){
+
+  const { jsPDF } = window.jspdf;
+
+  const doc = new jsPDF();
+
+  doc.setFont("Helvetica", "Normal");
+
+  doc.setFontSize(18);
+  doc.text("Expense Report", 20, 20);
+
+  doc.setFontSize(12);
+
+  doc.text(`Month: ${activeMonth}`, 20, 35);
+  doc.text(`Budget: Rs ${budget}`, 20, 45);
 
   const monthExpenses = allExpenses.filter(e =>
-    e.date.startsWith(month)
+    e.date.startsWith(activeMonth)
   );
 
-  let total = 0;
+  // Convert data for table
+  const tableData = monthExpenses.map(e => [
+    e.date,
+    e.category,
+    e.note || "",
+    "Rs " + e.amount
+  ]);
 
-  monthExpenses.forEach(e => {
-    total += Number(e.amount);
-
-    table.innerHTML += `
-      <tr>
-        <td>${e.date}</td>
-        <td>${e.category}</td>
-        <td>${e.note || ""}</td>
-        <td>₹${e.amount}</td>
-        <td>-</td>
-      </tr>
-    `;
+  doc.autoTable({
+    startY: 60,
+    head: [["Date", "Category", "Note", "Amount"]],
+    body: tableData,
+    theme: "grid",
+    styles: {
+      font: "Helvetica",
+      fontSize: 11
+    },
+    headStyles: {
+      fillColor: [79, 70, 229]
+    }
   });
 
-  
-
-  // Update totals (READ-ONLY VIEW)
-  document.getElementById("totalSpent").innerText = `₹${total}`;
-  document.getElementById("remainingBalance").innerText = "—";
-
-  // Visual hint
-  document.getElementById("remainingBalance").style.color = "#6b7280";
+  doc.save(`expense-report-${activeMonth}.pdf`);
 }
-function backToCurrentMonth() {
-  // Hide back button
-  document.getElementById("backToCurrentWrapper").style.display = "none";
 
-  // Restore dashboard for active month
-  renderDashboard();
+
+function exportMonthlySummaryPDF(){
+
+  const { jsPDF } = window.jspdf;
+
+  const doc = new jsPDF();
+
+  doc.setFontSize(18);
+  doc.text("Monthly Expense Summary", 20, 20);
+
+  let summary = {};
+
+  allExpenses.forEach(e => {
+
+    const month = e.date.slice(0,7);
+
+    summary[month] = (summary[month] || 0) + Number(e.amount);
+
+  });
+
+  const tableData = Object.keys(summary)
+    .sort()
+    .reverse()
+    .map(month => [
+      month,
+      "Rs " + summary[month]
+    ]);
+
+  doc.autoTable({
+    startY: 40,
+    head: [["Month", "Total Spent"]],
+    body: tableData,
+    theme: "grid",
+    headStyles: {
+      fillColor: [79, 70, 229]
+    }
+  });
+
+  doc.save("monthly-summary.pdf");
 }
+
+let editingId = null;
+
+function editExpense(id, date, category, note, amount){
+
+  editingId = id;
+
+  document.getElementById("date").value = date;
+  document.getElementById("category").value = category;
+  document.getElementById("note").value = note;
+  document.getElementById("amount").value = amount;
+
+  document.querySelector("#addExpenseBtn").innerText = "Update";
+
+}
+
+function requestReset(){
+
+  const email = document.getElementById("email").value;
+
+  if(!email){
+    alert("Enter email");
+    return;
+  }
+
+  fetch("/api/request-reset", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json"
+    },
+    body: JSON.stringify({ email: email })
+  })
+  .then(response => response.json())
+  .then(data => {
+    if(data.success){
+      alert("Reset code sent to your email");
+    } else {
+      alert(data.message);
+    }
+  })
+  .catch(error => {
+    console.error(error);
+    alert("Error sending reset code");
+  });
+}
+
+
+function resetPassword(){
+
+  const email = document.getElementById("email").value;
+  const code = document.getElementById("code").value;
+  const password = document.getElementById("newPassword").value;
+
+  fetch("/api/verify-reset", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json"
+    },
+    body: JSON.stringify({
+      email: email,
+      code: code,
+      password: password
+    })
+  })
+  .then(response => response.json())
+  .then(data => {
+    if(data.success){
+      alert("Password reset successful");
+      window.location.href = "/";
+    } else {
+      alert(data.message);
+    }
+  });
+}
+
 
 
 /*************************
- 🚀 INIT
+ INIT
 *************************/
-document.addEventListener("DOMContentLoaded", () => {
-  checkMonthChange();
+
+document.addEventListener("DOMContentLoaded",()=>{
   loadAll();
-  showDashboard();
 });
