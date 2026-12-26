@@ -121,7 +121,7 @@ python run.py
 Open your browser and visit:
 
 ```
-[http://13.201.96.138:5000](https://expense-analyzer-r06w.onrender.com/)
+https://expense-analyzer-r06w.onrender.com/
 ```
 
 ## 🎯 Key Highlights
